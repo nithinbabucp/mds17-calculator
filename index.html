@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MDS 17 WhatsApp Payment Calculator</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 440px; margin: 30px auto; padding: 16px; background: #f0f2f5; color: #1c1e21; }
+    .card { background: #ffffff; padding: 20px; border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+    h2 { margin: 0 0 6px 0; font-size: 1.25rem; color: #075e54; }
+    p.hint { margin: 0 0 14px 0; font-size: 0.85rem; color: #667781; }
+    textarea { width: 100%; height: 150px; padding: 12px; font-size: 0.9rem; border: 1px solid #d1d7db; border-radius: 10px; box-sizing: border-box; resize: vertical; font-family: inherit; }
+    textarea:focus { outline: none; border-color: #25d366; }
+    .btn-row { display: flex; gap: 10px; margin-top: 10px; }
+    button { flex: 1; padding: 10px; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+    .btn-paste { background: #25d366; color: white; }
+    .btn-clear { background: #e9edef; color: #54656f; flex: 0.4; }
+    .result { margin-top: 18px; padding: 16px; background: #e7fce8; border: 1px solid #b8f0bc; border-radius: 10px; text-align: center; }
+    .result.error { background: #fde8e8; border-color: #f8b4b4; color: #9b1c1c; }
+    .amount { font-size: 2rem; font-weight: 700; color: #075e54; margin: 4px 0; }
+    .details { font-size: 0.82rem; color: #3b4a54; margin-top: 8px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>MDS 17 Payment Calculator</h2>
+    <p class="hint">Copy the auction message from WhatsApp and paste it below.</p>
+    
+    <textarea id="msg" placeholder="Paste WhatsApp message here..." oninput="parseMessage()"></textarea>
+    
+    <div class="btn-row">
+      <button class="btn-paste" onclick="pasteFromClipboard()">Paste from Clipboard</button>
+      <button class="btn-clear" onclick="clearBox()">Clear</button>
+    </div>
+
+    <div id="output" class="result" style="display:none;"></div>
+  </div>
+
+  <script>
+    async function pasteFromClipboard() {
+      try {
+        const text = await navigator.clipboard.readText();
+        document.getElementById('msg').value = text;
+        parseMessage();
+      } catch (err) {
+        alert("Tap inside the text box and select 'Paste' manually.");
+      }
+    }
+
+    function clearBox() {
+      document.getElementById('msg').value = '';
+      document.getElementById('output').style.display = 'none';
+    }
+
+    function parseMessage() {
+      const text = document.getElementById('msg').value.trim();
+      const out = document.getElementById('output');
+      
+      if (!text) {
+        out.style.display = 'none';
+        return;
+      }
+
+      // Extract amounts preceded by ₹ (handles optional spaces or commas)
+      const rupeeMatches = [...text.matchAll(/₹\s*([\d,]+)/g)].map(m => parseInt(m[1].replace(/,/g, ''), 10));
+      
+      // Fallback: look for 6-digit numbers if ₹ symbol is missing in a message
+      const amounts = rupeeMatches.length >= 3 
+        ? rupeeMatches.slice(0, 3) 
+        : [...text.matchAll(/\b(\d{6})\b/g)].map(m => parseInt(m[1], 10)).slice(0, 3);
+
+      out.style.display = 'block';
+
+      if (amounts.length < 3) {
+        out.className = 'result error';
+        out.innerHTML = 'Could not find 3 auction amounts. Please paste the complete auction result message.';
+        return;
+      }
+
+      const [a1, a2, a3] = amounts;
+      const exactPay = (a1 + a2 + a3 + 575000) / 400;
+      const roundedPay = Math.ceil(Number(exactPay.toFixed(4)));
+      const dividend = 5000 - roundedPay;
+
+      out.className = 'result';
+      out.innerHTML = `
+        <div style="font-size:0.85rem; color:#3b4a54;">Next Month Payable</div>
+        <div class="amount">₹${roundedPay.toLocaleString('en-IN')}</div>
+        <div style="font-size:0.9rem; font-weight:600; color:#075e54;">Dividend: ₹${dividend.toLocaleString('en-IN')}</div>
+        <div class="details">
+          Extracted Auctions:<br>
+          1: ₹${a1.toLocaleString('en-IN')} | 2: ₹${a2.toLocaleString('en-IN')} | 3: ₹${a3.toLocaleString('en-IN')}
+        </div>
+      `;
+    }
+  </script>
+</body>
+</html>
